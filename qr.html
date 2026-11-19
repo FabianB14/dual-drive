@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan to Play: Dual Drive</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;600&display=swap">
+<style>
+  :root { --night: #11151C; --paper: #EEF0EA; --muted: #A3ADBB; --amber: #F2B233; --green: #1E8C4E; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--night); color: var(--paper); }
+  body {
+    font-family: 'Inter', system-ui, Arial, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px max(16px, env(safe-area-inset-left, 0px));
+  }
+  main { display: flex; align-items: center; gap: 56px; flex-wrap: wrap; justify-content: center; max-width: 1200px; }
+  .qr { width: min(70vh, 80vw); max-width: 560px; aspect-ratio: 1; border-radius: 16px; overflow: hidden; border: 6px solid var(--paper); }
+  .qr img { width: 100%; height: 100%; display: block; }
+  .text { display: flex; flex-direction: column; gap: 16px; max-width: 460px; }
+  .shield { width: 72px; height: 78px; display: grid; place-items: center; background: var(--green); border: 4px solid var(--paper); border-radius: 12px 12px 36px 36px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 28px; }
+  h1 { margin: 0; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: clamp(56px, 8vw, 96px); line-height: 0.95; text-transform: uppercase; }
+  p { margin: 0; font-size: 22px; color: var(--muted); }
+  .url { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 30px; color: var(--amber); word-break: break-all; }
+</style>
+</head>
+<body>
+<main>
+  <div class="qr"><img src="qr.svg" alt="QR code linking to fabianb14.github.io/dual-drive"></div>
+  <div class="text">
+    <div class="shield" aria-hidden="true">60+</div>
+    <h1>Scan to play Dual Drive</h1>
+    <p>Two 30-second rounds. Find out how much slower you get when you drive and watch for signs at the same time.</p>
+    <p class="url">fabianb14.github.io/dual-drive</p>
+  </div>
+</main>
+</body>
+</html>

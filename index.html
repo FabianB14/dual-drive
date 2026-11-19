@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Dual Drive: a multitasking demo for a cognitive psychology class presentation.">
+<title>Dual Drive</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: night-highway dashboard. Game stage on the left, class board on the right; stacks on phones.
+   Deliberate single dark look (night drive), so no light theme. */
+:root {
+  --night: #11151C;
+  --panel: #1A202A;
+  --line: #2C3442;
+  --paper: #EEF0EA;
+  --muted: #A3ADBB;
+  --sign-green: #1E8C4E;
+  --amber: #F2B233;
+  --stop: #D9483B;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+html, body { background: var(--night); color: var(--paper); }
+body {
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 32px;
+  margin: 0;
+}
+.wrap { max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+
+/* Header */
+.top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.shield {
+  width: 56px; height: 60px; flex: none;
+  display: grid; place-items: center;
+  background: var(--sign-green); color: var(--paper);
+  border: 3px solid var(--paper);
+  border-radius: 10px 10px 28px 28px;
+  font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: 0.5px;
+}
+.brand h1 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 40px; line-height: 1; letter-spacing: 1px; text-transform: uppercase; }
+.brand p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* Stage */
+.stage-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.stage {
+  position: relative; width: 100%; max-width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px; overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+@media (max-width: 640px) { .stage { aspect-ratio: 4 / 5; } }
+canvas { display: block; width: 100%; height: 100%; }
+
+.hud {
+  position: absolute; left: 0; right: 0; top: 0;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 12px 16px; pointer-events: none;
+  font-family: var(--font-display); font-weight: 700; font-size: 22px; letter-spacing: 1px; text-transform: uppercase;
+}
+.hud .tag { background: rgba(17, 21, 28, 0.78); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; }
+.hud .time { font-variant-numeric: tabular-nums; color: var(--amber); }
+.hud .lane-ok { color: #7FD6A0; }
+.hud .lane-off { color: var(--stop); }
+
+.overlay {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  background: rgba(17, 21, 28, 0.86);
+  overflow-y: auto;
+}
+.card { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 14px; margin: auto; }
+.card h2 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(30px, 4vw, 44px); line-height: 1.05; text-transform: uppercase; letter-spacing: 0.5px; text-wrap: balance; }
+.card p { margin: 0; color: var(--muted); max-width: 62ch; }
+.card p strong { color: var(--paper); }
+.eyebrow { font-family: var(--font-display); font-weight: 700; font-size: 16px; letter-spacing: 2px; text-transform: uppercase; color: var(--amber); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.legend .item { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.legend .item.target { color: var(--paper); font-weight: 600; }
+.sym { width: 30px; height: 30px; flex: none; border: 3px solid var(--paper); }
+.sym.circle { border-radius: 50%; }
+.sym.diamond { width: 24px; height: 24px; transform: rotate(45deg); margin: 3px; border-color: #11151C; outline: 2px solid var(--paper); }
+.sym.green { background: var(--sign-green); }
+.sym.red { background: var(--stop); }
+.sym.yellow { background: var(--amber); }
+
+.steps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 520px) { .steps { grid-template-columns: 1fr; } }
+.step { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel); }
+.step b { display: block; font-family: var(--font-display); font-size: 20px; text-transform: uppercase; letter-spacing: 0.5px; }
+.step span { color: var(--muted); font-size: 14px; }
+
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+button, select, input {
+  font: inherit; color: var(--paper);
+}
+.btn {
+  appearance: none; cursor: pointer;
+  border: 0; border-radius: 10px;
+  padding: 12px 20px;
+  font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: 1px; text-transform: uppercase;
+  background: var(--amber); color: #11151C;
+}
+.btn.ghost { background: transparent; color: var(--paper); border: 1px solid var(--line); }
+.btn:focus-visible, select:focus-visible, input:focus-visible, .pad:focus-visible { outline: 3px solid var(--paper); outline-offset: 2px; }
+select, input[type="text"] {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0;
+}
+label.small { color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 8px; }
+
+.count { font-family: var(--font-display); font-weight: 800; font-size: clamp(90px, 16vw, 180px); line-height: 1; color: var(--amber); text-align: center; font-variant-numeric: tabular-nums; }
+.count-label { text-align: center; color: var(--paper); font-family: var(--font-display); font-size: 26px; text-transform: uppercase; letter-spacing: 1px; }
+
+/* Results */
+.cost { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.cost .big { font-family: var(--font-display); font-weight: 800; font-size: clamp(56px, 9vw, 96px); line-height: 0.95; color: var(--amber); font-variant-numeric: tabular-nums; }
+.cost .what { font-size: 18px; color: var(--paper); }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 640px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.metric { border-top: 3px solid var(--line); padding-top: 8px; }
+.metric .v { font-family: var(--font-display); font-weight: 700; font-size: 30px; font-variant-numeric: tabular-nums; }
+.metric .k { color: var(--muted); font-size: 13px; }
+.talk { border-left: 3px solid var(--sign-green); padding-left: 12px; color: var(--muted); font-size: 14px; }
+
+/* Controls */
+.controls { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 10px; }
+.pad {
+  appearance: none; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--paper);
+  padding: 16px 8px; min-height: 64px;
+  font-family: var(--font-display); font-weight: 800; font-size: 24px; letter-spacing: 1px; text-transform: uppercase;
+}
+.pad.sign { background: var(--sign-green); border-color: var(--sign-green); }
+.pad.held { background: var(--line); }
+.pad.sign.held { filter: brightness(1.2); }
+.keys { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }
+.keys kbd { font-family: var(--font-body); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 6px; color: var(--paper); }
+
+/* Board */
+.board { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.board h2 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 26px; text-transform: uppercase; letter-spacing: 1px; }
+.avg { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.avg .v { font-family: var(--font-display); font-weight: 800; font-size: 40px; color: var(--amber); font-variant-numeric: tabular-nums; }
+.avg .k { color: var(--muted); font-size: 13px; }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow-y: auto; }
+.list li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.list .n { color: var(--muted); font-size: 13px; }
+.list .name { overflow-wrap: anywhere; }
+.list .name small { display: block; color: var(--muted); font-size: 12px; }
+.list .c { font-family: var(--font-display); font-weight: 700; font-size: 22px; }
+.empty { color: var(--muted); font-size: 14px; }
+.board .foot { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="shield" aria-hidden="true">60+</div>
+    <div class="brand">
+      <h1>Dual Drive</h1>
+      <p>A multitasking demo for our cognitive control presentation, based on the NeuroRacer study</p>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage-col">
+      <div class="stage" id="stage">
+        <canvas id="cv" aria-label="Driving game view"></canvas>
+        <div class="hud" id="hud" hidden>
+          <span class="tag" id="hudRound">Round 1</span>
+          <span class="tag" id="hudLane" hidden></span>
+          <span class="tag time" id="hudTime">30</span>
+        </div>
+
+        <div class="overlay" id="ovIntro">
+          <div class="card">
+            <span class="eyebrow">Participation activity</span>
+            <h2>Can you drive and watch for signs at the same time?</h2>
+            <div class="legend" aria-label="Signs">
+              <span class="item target"><span class="sym circle green"></span>Green circle: press SIGN</span>
+              <span class="item"><span class="sym circle red"></span>Ignore</span>
+              <span class="item"><span class="sym green"></span>Ignore</span>
+              <span class="item"><span class="sym diamond yellow"></span>Ignore</span>
+            </div>
+            <div class="steps">
+              <div class="step"><b>Round 1: Signs only</b><span>The car drives itself. Press SIGN as fast as you can for green circles only.</span></div>
+              <div class="step"><b>Round 2: Drive + signs</b><span>Same signs, but now you steer to stay on the road too.</span></div>
+            </div>
+            <p>At the end you’ll see your <strong>multitasking cost</strong>: how much slower you react when you do both at once.</p>
+            <div class="row">
+              <button class="btn" id="btnStart">Start round 1</button>
+              <label class="small" for="selDur">Round length
+                <select id="selDur">
+                  <option value="20">20 seconds</option>
+                  <option value="30" selected>30 seconds</option>
+                  <option value="45">45 seconds</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="overlay" id="ovCount" hidden>
+          <div class="card">
+            <div class="count" id="countNum">3</div>
+            <div class="count-label" id="countLabel">Signs only</div>
+          </div>
+        </div>
+
+        <div class="overlay" id="ovBetween" hidden>
+          <div class="card">
+            <span class="eyebrow">Round 1 complete</span>
+            <h2 id="betweenHead">Average reaction: 0 ms</h2>
+            <p id="betweenSub"></p>
+            <p><strong>Round 2:</strong> keep the car on the road with <strong>◀ ▶</strong> (or the arrow keys) while you watch for green circles.</p>
+            <div class="row"><button class="btn" id="btnRound2">Start round 2</button></div>
+          </div>
+        </div>
+
+        <div class="overlay" id="ovResults" hidden>
+          <div class="card">
+            <span class="eyebrow">Your multitasking cost</span>
+            <div class="cost"><span class="big" id="resCost">+0%</span><span class="what" id="resWhat">slower while driving</span></div>
+            <div class="metrics">
+              <div class="metric"><div class="v" id="resRt1">0 ms</div><div class="k">Signs only</div></div>
+              <div class="metric"><div class="v" id="resRt2">0 ms</div><div class="k">Driving + signs</div></div>
+              <div class="metric"><div class="v" id="resLane">0%</div><div class="k">Time on the road</div></div>
+              <div class="metric"><div class="v" id="resErr">0 / 0</div><div class="k">Missed / wrong presses</div></div>
+            </div>
+            <form class="row" id="formAdd">
+              <input type="text" id="inName" maxlength="20" placeholder="Name or initials" aria-label="Name for the class board">
+              <button class="btn" type="submit" id="btnAdd">Add to class board</button>
+              <button class="btn ghost" type="button" id="btnAgain">Play again</button>
+            </form>
+            <p class="talk">In the real study, the cost of multitasking grew with every decade of age. Older adults who trained on a game like this for 12 hours cut their cost and kept the gains six months later (Anguera et al., 2013).</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls" aria-label="Game controls">
+        <button class="pad" id="padL" aria-label="Steer left">◀ Left</button>
+        <button class="pad sign" id="padSign">Sign!</button>
+        <button class="pad" id="padR" aria-label="Steer right">Right ▶</button>
+      </div>
+      <p class="keys">Keyboard: <kbd>←</kbd> <kbd>→</kbd> steer · <kbd>Space</kbd> press SIGN</p>
+    </section>
+
+    <aside class="board" aria-label="Class board">
+      <h2>Class board</h2>
+      <div class="avg">
+        <div><div class="v" id="avgCost">—</div><div class="k">Class average multitasking cost</div></div>
+        <div class="k" id="avgCount">0 players</div>
+      </div>
+      <ol class="list" id="list"></ol>
+      <p class="empty" id="empty">No scores yet. Finish both rounds and add your name to put the first score here.</p>
+      <div class="row">
+        <button class="btn ghost" type="button" id="btnClear">Clear board</button>
+      </div>
+      <p class="foot">Scores stay on this device, so run the activity from the presenter’s laptop.</p>
+    </aside>
+  </main>
+</div>
+
+<script>
+(function () {
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const $ = (id) => document.getElementById(id);
+
+  const COLORS = { green: '#1E8C4E', red: '#D9483B', yellow: '#F2B233', paper: '#EEF0EA', ink: '#11151C' };
+  const SIGN_VISIBLE = 1.0;
+  const SPEED = 2.2;
+  const LANE_TOL = 0.72;
+
+  const S = {
+    phase: 'intro', round: 0, dur: 30, t: 0, pos: 0,
+    carX: 0, carV: 0, steer: 0, cur: null, nextSign: 0, deck: [],
+    countT: 0, flash: null, stats: { 1: null, 2: null }
+  };
+
+  function newStats() { return { rts: [], hits: 0, misses: 0, fas: 0, inLane: 0, total: 0 }; }
+  function curveX(d) { return 1.1 * Math.sin(d * 0.35) + 0.6 * Math.sin(d * 0.83 + 1.3); }
+  const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+
+  // ----- canvas sizing -----
+  let W = 0, H = 0, dpr = 1;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(1, Math.round(cv.clientWidth * dpr));
+    H = Math.max(1, Math.round(cv.clientHeight * dpr));
+    cv.width = W; cv.height = H;
+  }
+  new ResizeObserver(resize).observe(cv);
+  resize();
+
+  // ----- sign deck: 45% targets -----
+  const LURES = ['redCircle', 'greenSquare', 'yellowDiamond'];
+  function refillDeck() {
+    const d = [];
+    for (let i = 0; i < 9; i++) d.push('go');
+    for (let i = 0; i < 11; i++) d.push(LURES[i % 3]);
+    for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
+    S.deck = d;
+  }
+
+  // ----- overlays -----
+  const overlays = ['ovIntro', 'ovCount', 'ovBetween', 'ovResults'];
+  function show(id) { overlays.forEach((o) => { $(o).hidden = o !== id; }); }
+
+  function startCountdown(round) {
+    S.round = round; S.phase = 'count'; S.countT = 3;
+    $('countLabel').textContent = round === 1 ? 'Round 1 · Signs only' : 'Round 2 · Drive + signs';
+    $('countNum').textContent = '3';
+    show('ovCount');
+    $('hud').hidden = true;
+  }
+
+  function beginRound() {
+    S.phase = 'play'; S.t = 0; S.cur = null; S.nextSign = 0.8; S.flash = null;
+    S.stats[S.round] = newStats();
+    S.carX = curveX(S.pos); S.carV = 0;
+    refillDeck();
+    show(null);
+    $('hud').hidden = false;
+    $('hudRound').textContent = S.round === 1 ? 'Round 1 · Signs only' : 'Round 2 · Drive + signs';
+    $('hudLane').hidden = S.round !== 2;
+  }
+
+  function endRound() {
+    if (S.cur && S.cur.go && !S.cur.resp) S.stats[S.round].misses++;
+    S.cur = null;
+    $('hud').hidden = true;
+    if (S.round === 1) {
+      S.phase = 'between';
+      const st = S.stats[1];
+      const a = avg(st.rts);
+      $('betweenHead').textContent = a ? 'Average reaction: ' + Math.round(a) + ' ms' : 'No green circles caught';
+      $('betweenSub').textContent = 'Caught ' + st.hits + ' green circle' + (st.hits === 1 ? '' : 's') + ', missed ' + st.misses + ', pressed for the wrong sign ' + st.fas + ' time' + (st.fas === 1 ? '' : 's') + '.';
+      show('ovBetween');
+      $('btnRound2').focus();
+    } else {
+      S.phase = 'results';
+      showResults();
+    }
+  }
+
+  let lastResult = null;
+  function showResults() {
+    const s1 = S.stats[1], s2 = S.stats[2];
+    const rt1 = avg(s1.rts), rt2 = avg(s2.rts);
+    const cost = rt1 && rt2 ? Math.round((rt2 - rt1) / rt1 * 100) : null;
+    const lane = s2.total ? Math.round(s2.inLane / s2.total * 100) : 0;
+    lastResult = { rt1, rt2, cost, lane, added: false };
+    $('resCost').textContent = cost === null ? '—' : (cost >= 0 ? '+' : '−') + Math.abs(cost) + '%';
+    $('resWhat').textContent = cost === null ? 'Catch at least one green circle in each round to get a score' : (cost >= 0 ? 'slower while driving' : 'faster while driving (that’s rare!)');
+    $('resRt1').textContent = rt1 ? Math.round(rt1) + ' ms' : '—';
+    $('resRt2').textContent = rt2 ? Math.round(rt2) + ' ms' : '—';
+    $('resLane').textContent = lane + '%';
+    $('resErr').textContent = (s1.misses + s2.misses) + ' / ' + (s1.fas + s2.fas);
+    $('btnAdd').disabled = cost === null;
+    $('btnAdd').textContent = 'Add to class board';
+    $('inName').value = '';
+    show('ovResults');
+  }
+
+  // ----- responses -----
+  function respond() {
+    if (S.phase !== 'play') return;
+    const st = S.stats[S.round];
+    const c = S.cur;
+    if (c && !c.resp) {
+      c.resp = true;
+      if (c.go) {
+        const rt = (S.t - c.shownAt) * 1000;
+        st.hits++; st.rts.push(rt);
+        S.flash = { ok: true, text: Math.round(rt) + ' ms', until: S.t + 0.7 };
+      } else {
+        st.fas++;
+        S.flash = { ok: false, text: 'Not that one', until: S.t + 0.7 };
+      }
+    } else if (!c) {
+      st.fas++;
+      S.flash = { ok: false, text: 'No sign yet', until: S.t + 0.6 };
+    }
+  }
+
+  function updateSigns() {
+    const st = S.stats[S.round];
+    if (S.cur && S.t - S.cur.shownAt >= SIGN_VISIBLE) {
+      if (S.cur.go && !S.cur.resp) { st.misses++; S.flash = { ok: false, text: 'Missed', until: S.t + 0.6 }; }
+      S.cur = null;
+      S.nextSign = S.t + 0.35 + Math.random() * 0.6;
+    }
+    if (!S.cur && S.t >= S.nextSign && S.t < S.dur - 0.6) {
+      if (!S.deck.length) refillDeck();
+      const kind = S.deck.pop();
+      S.cur = { kind, go: kind === 'go', shownAt: S.t, resp: false };
+    }
+  }
+
+  // ----- loop -----
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    if (S.phase === 'count') {
+      S.countT -= dt;
+      S.pos += SPEED * 0.5 * dt; S.carX = curveX(S.pos);
+      const n = Math.ceil(S.countT);
+      $('countNum').textContent = n > 0 ? String(n) : 'Go';
+      if (S.countT <= -0.3) beginRound();
+    } else if (S.phase === 'play') {
+      S.t += dt;
+      S.pos += SPEED * dt;
+      const st = S.stats[S.round];
+      if (S.round === 1) {
+        S.carX = curveX(S.pos);
+        st.total += dt; st.inLane += dt;
+      } else {
+        const target = S.steer * 2.6;
+        S.carV += (target - S.carV) * Math.min(1, dt * 10);
+        S.carX += S.carV * dt;
+        const road = curveX(S.pos);
+        S.carX = Math.max(road - 2.4, Math.min(road + 2.4, S.carX));
+        const onRoad = Math.abs(road - S.carX) < LANE_TOL;
+        st.total += dt; if (onRoad) st.inLane += dt;
+        const lane = $('hudLane');
+        lane.textContent = onRoad ? 'On road' : 'Off road';
+        lane.className = 'tag ' + (onRoad ? 'lane-ok' : 'lane-off');
+      }
+      updateSigns();
+      $('hudTime').textContent = Math.max(0, Math.ceil(S.dur - S.t)) + 's';
+      if (S.t >= S.dur) endRound();
+    } else {
+      S.pos += SPEED * 0.45 * dt;
+      S.carX = curveX(S.pos);
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  // ----- drawing -----
+  function draw() {
+    const horizon = Math.round(H * 0.42);
+    const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+    sky.addColorStop(0, '#0C1017');
+    sky.addColorStop(1, '#1F2838');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, horizon);
+
+    // distant ridge
+    ctx.fillStyle = '#161D29';
+    ctx.beginPath();
+    ctx.moveTo(0, horizon);
+    for (let x = 0; x <= W; x += 8 * dpr) {
+      const k = x / W * 9 + S.pos * 0.04;
+      ctx.lineTo(x, horizon - (Math.sin(k) * 0.5 + Math.sin(k * 2.3 + 1) * 0.3 + 0.9) * H * 0.045);
+    }
+    ctx.lineTo(W, horizon);
+    ctx.closePath();
+    ctx.fill();
+
+    const step = Math.max(2, Math.round(3 * dpr));
+    const base = W * (H > W ? 0.46 : 0.34);
+    for (let y = H; y > horizon; y -= step) {
+      const t = (y - horizon) / (H - horizon);
+      const z = 0.9 / (t + 0.08) - 0.9 / 1.08;
+      const d = S.pos + z;
+      const half = base * t + 1;
+      const cx = W / 2 + (curveX(d) - S.carX) * base * t;
+      const band = Math.floor(d * 1.5) % 2 === 0;
+      ctx.fillStyle = band ? '#17271F' : '#1B2E24';
+      ctx.fillRect(0, y - step, W, step);
+      const rumble = half * 0.12;
+      ctx.fillStyle = band ? COLORS.red : '#D8DCD4';
+      ctx.fillRect(cx - half - rumble, y - step, half * 2 + rumble * 2, step);
+      ctx.fillStyle = band ? '#2A313C' : '#2D3440';
+      ctx.fillRect(cx - half, y - step, half * 2, step);
+      if (Math.floor(d * 3) % 2 === 0) {
+        const lw = Math.max(1, half * 0.035);
+        ctx.fillStyle = COLORS.yellow;
+        ctx.fillRect(cx - lw / 2, y - step, lw, step);
+      }
+    }
+
+    drawCar(horizon);
+    if (S.phase === 'play' && S.cur) drawSign(S.cur, horizon);
+    if (S.phase === 'play' && S.flash && S.t < S.flash.until) drawFlash(horizon);
+  }
+
+  function drawCar() {
+    const off = S.phase === 'play' && S.round === 2 && Math.abs(curveX(S.pos) - S.carX) >= LANE_TOL;
+    const cw = Math.min(W * 0.11, H * 0.2);
+    const ch = cw * 0.55;
+    const shake = off ? (Math.random() - 0.5) * cw * 0.05 : 0;
+    const x = W / 2 - cw / 2 + shake;
+    const y = H * 0.93 - ch + shake;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(x - cw * 0.04, y + ch * 0.9, cw * 1.08, ch * 0.18);
+    ctx.fillStyle = '#E9EBE6';
+    roundRect(x, y + ch * 0.25, cw, ch * 0.75, cw * 0.08); ctx.fill();
+    ctx.fillStyle = '#C9CEC6';
+    roundRect(x + cw * 0.15, y, cw * 0.7, ch * 0.42, cw * 0.08); ctx.fill();
+    ctx.fillStyle = '#25303F';
+    roundRect(x + cw * 0.21, y + ch * 0.07, cw * 0.58, ch * 0.28, cw * 0.04); ctx.fill();
+    ctx.fillStyle = COLORS.red;
+    roundRect(x + cw * 0.06, y + ch * 0.48, cw * 0.2, ch * 0.16, cw * 0.03); ctx.fill();
+    roundRect(x + cw * 0.74, y + ch * 0.48, cw * 0.2, ch * 0.16, cw * 0.03); ctx.fill();
+    ctx.fillStyle = '#11151C';
+    ctx.fillRect(x + cw * 0.36, y + ch * 0.72, cw * 0.28, ch * 0.12);
+  }
+
+  function drawSign(sign, horizon) {
+    const age = S.t - sign.shownAt;
+    const grow = Math.min(1, age / 0.08);
+    const s = Math.min(W, H) * 0.17 * (0.85 + 0.15 * grow);
+    const cx = W / 2;
+    const cy = Math.max(s * 0.75, horizon * 0.52);
+    ctx.lineWidth = Math.max(3, s * 0.07);
+    if (sign.kind === 'go' || sign.kind === 'redCircle') {
+      ctx.fillStyle = sign.kind === 'go' ? COLORS.green : COLORS.red;
+      ctx.strokeStyle = COLORS.paper;
+      ctx.beginPath(); ctx.arc(cx, cy, s / 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (sign.kind === 'greenSquare') {
+      ctx.fillStyle = COLORS.green; ctx.strokeStyle = COLORS.paper;
+      roundRect(cx - s / 2, cy - s / 2, s, s, s * 0.08); ctx.fill(); ctx.stroke();
+    } else {
+      ctx.fillStyle = COLORS.yellow; ctx.strokeStyle = COLORS.ink;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - s * 0.6); ctx.lineTo(cx + s * 0.6, cy); ctx.lineTo(cx, cy + s * 0.6); ctx.lineTo(cx - s * 0.6, cy); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+    if (sign.resp && sign.go) {
+      ctx.strokeStyle = COLORS.paper; ctx.lineWidth = Math.max(4, s * 0.09);
+      ctx.beginPath(); ctx.moveTo(cx - s * 0.2, cy); ctx.lineTo(cx - s * 0.04, cy + s * 0.16); ctx.lineTo(cx + s * 0.22, cy - s * 0.14); ctx.stroke();
+    }
+  }
+
+  function drawFlash(horizon) {
+    const f = S.flash;
+    const size = Math.round(Math.min(W, H) * 0.06);
+    ctx.font = '800 ' + size + 'px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const y = Math.min(H * 0.62, horizon + size * 1.3);
+    ctx.fillStyle = 'rgba(17,21,28,0.75)';
+    const tw = ctx.measureText(f.text).width;
+    ctx.fillRect(W / 2 - tw / 2 - size * 0.4, y - size * 0.65, tw + size * 0.8, size * 1.3);
+    ctx.fillStyle = f.ok ? '#7FD6A0' : '#FF8A7E';
+    ctx.fillText(f.text, W / 2, y);
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // ----- input -----
+  const held = { left: false, right: false };
+  function applySteer() { S.steer = (held.right ? 1 : 0) - (held.left ? 1 : 0); }
+
+  function bindHold(el, key) {
+    const on = (e) => { e.preventDefault(); held[key] = true; el.classList.add('held'); applySteer(); };
+    const off = () => { held[key] = false; el.classList.remove('held'); applySteer(); };
+    el.addEventListener('pointerdown', on);
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => el.addEventListener(ev, off));
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+  bindHold($('padL'), 'left');
+  bindHold($('padR'), 'right');
+
+  const padSign = $('padSign');
+  padSign.addEventListener('pointerdown', (e) => { e.preventDefault(); padSign.classList.add('held'); respond(); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => padSign.addEventListener(ev, () => padSign.classList.remove('held')));
+
+  window.addEventListener('keydown', (e) => {
+    const playing = S.phase === 'play' || S.phase === 'count';
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { if (playing) e.preventDefault(); held.left = true; applySteer(); }
+    else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { if (playing) e.preventDefault(); held.right = true; applySteer(); }
+    else if (e.key === ' ' || e.code === 'Space') {
+      if (playing) { e.preventDefault(); if (!e.repeat) respond(); }
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { held.left = false; applySteer(); }
+    else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { held.right = false; applySteer(); }
+  });
+  window.addEventListener('blur', () => { held.left = held.right = false; applySteer(); });
+
+  $('btnStart').addEventListener('click', () => {
+    S.dur = parseInt($('selDur').value, 10) || 30;
+    S.stats = { 1: null, 2: null };
+    startCountdown(1);
+  });
+  $('btnRound2').addEventListener('click', () => startCountdown(2));
+  $('btnAgain').addEventListener('click', () => { S.phase = 'intro'; show('ovIntro'); $('btnStart').focus(); });
+
+  // ----- class board -----
+  const KEY = 'dual-drive-board-v1';
+  let board = [];
+  try { board = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { board = []; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(board)); } catch (e) { /* storage unavailable */ } }
+
+  function renderBoard() {
+    const list = $('list');
+    list.textContent = '';
+    const sorted = board.slice().sort((a, b) => a.cost - b.cost);
+    sorted.forEach((p, i) => {
+      const li = document.createElement('li');
+      const n = document.createElement('span'); n.className = 'n'; n.textContent = String(i + 1);
+      const name = document.createElement('span'); name.className = 'name'; name.textContent = p.name;
+      const sm = document.createElement('small'); sm.textContent = Math.round(p.rt1) + ' → ' + Math.round(p.rt2) + ' ms · ' + p.lane + '% on road';
+      name.appendChild(sm);
+      const c = document.createElement('span'); c.className = 'c'; c.textContent = (p.cost >= 0 ? '+' : '−') + Math.abs(p.cost) + '%';
+      li.append(n, name, c);
+      list.appendChild(li);
+    });
+    $('empty').hidden = board.length > 0;
+    $('avgCount').textContent = board.length + (board.length === 1 ? ' player' : ' players');
+    if (board.length) {
+      const a = Math.round(board.reduce((s, p) => s + p.cost, 0) / board.length);
+      $('avgCost').textContent = (a >= 0 ? '+' : '−') + Math.abs(a) + '%';
+    } else {
+      $('avgCost').textContent = '—';
+    }
+  }
+
+  $('formAdd').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!lastResult || lastResult.cost === null || lastResult.added) return;
+    const name = ($('inName').value || '').trim().slice(0, 20) || 'Player ' + (board.length + 1);
+    board.push({ name, rt1: lastResult.rt1, rt2: lastResult.rt2, cost: lastResult.cost, lane: lastResult.lane });
+    lastResult.added = true;
+    save(); renderBoard();
+    $('btnAdd').textContent = 'Added';
+    $('btnAdd').disabled = true;
+  });
+
+  let clearArmed = null;
+  $('btnClear').addEventListener('click', () => {
+    const b = $('btnClear');
+    if (clearArmed) {
+      clearTimeout(clearArmed); clearArmed = null;
+      board = []; save(); renderBoard();
+      b.textContent = 'Clear board';
+      return;
+    }
+    b.textContent = 'Tap again to clear';
+    clearArmed = setTimeout(() => { clearArmed = null; b.textContent = 'Clear board'; }, 3000);
+  });
+
+  renderBoard();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
