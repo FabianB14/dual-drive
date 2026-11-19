@@ -167,6 +167,17 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
 .list .c { font-family: var(--font-display); font-weight: 700; font-size: 22px; }
 .empty { color: var(--muted); font-size: 14px; }
 .board .foot { color: var(--muted); font-size: 12px; }
+
+/* Bonus rounds */
+.count-desc { text-align: center; margin: 0 auto; max-width: 46ch; }
+.hud .target-tag { color: var(--night); background: var(--amber); border-color: var(--amber); }
+.next { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--panel); }
+.next > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 260px; }
+.next b { font-family: var(--font-display); font-size: 22px; text-transform: uppercase; letter-spacing: 0.5px; }
+.next span { color: var(--muted); font-size: 14px; }
+.badge { display: inline-block; font-family: var(--font-display); font-weight: 700; font-size: 14px; letter-spacing: 0.5px; text-transform: uppercase; padding: 0 7px; border-radius: 6px; border: 1px solid var(--line); color: var(--muted); vertical-align: 2px; }
+.badge.bonus { background: var(--amber); border-color: var(--amber); color: var(--night); }
+@media (max-width: 640px) { .hud { flex-wrap: wrap; font-size: 18px; } }
 </style>
 </head>
 <body>
@@ -185,6 +196,7 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
         <canvas id="cv" aria-label="Driving game view"></canvas>
         <div class="hud" id="hud" hidden>
           <span class="tag" id="hudRound">Round 1</span>
+          <span class="tag target-tag" id="hudTarget" hidden></span>
           <span class="tag" id="hudLane" hidden></span>
           <span class="tag time" id="hudTime">30</span>
         </div>
@@ -203,7 +215,7 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
               <div class="step"><b>Round 1: Signs only</b><span>The car drives itself. Press SIGN as fast as you can for green circles only.</span></div>
               <div class="step"><b>Round 2: Drive + signs</b><span>Same signs, but now you steer to stay on the road too.</span></div>
             </div>
-            <p>At the end you’ll see your <strong>multitasking cost</strong>: how much slower you react when you do both at once.</p>
+            <p>After round 2 you’ll see your <strong>multitasking cost</strong>: how much slower you react when you do both at once. Want more? Three <strong>bonus rounds</strong> get harder each time.</p>
             <div class="row">
               <button class="btn" id="btnStart">Start round 1</button>
               <label class="small" for="selDur">Round length
@@ -221,6 +233,7 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
           <div class="card">
             <div class="count" id="countNum">3</div>
             <div class="count-label" id="countLabel">Signs only</div>
+            <p class="count-desc" id="countDesc"></p>
           </div>
         </div>
 
@@ -236,20 +249,27 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
 
         <div class="overlay" id="ovResults" hidden>
           <div class="card">
-            <span class="eyebrow">Your multitasking cost</span>
+            <span class="eyebrow" id="resEyebrow">Your multitasking cost</span>
             <div class="cost"><span class="big" id="resCost">+0%</span><span class="what" id="resWhat">slower while driving</span></div>
             <div class="metrics">
               <div class="metric"><div class="v" id="resRt1">0 ms</div><div class="k">Signs only</div></div>
-              <div class="metric"><div class="v" id="resRt2">0 ms</div><div class="k">Driving + signs</div></div>
+              <div class="metric"><div class="v" id="resRt2">0 ms</div><div class="k" id="resRt2Label">Driving + signs</div></div>
               <div class="metric"><div class="v" id="resLane">0%</div><div class="k">Time on the road</div></div>
-              <div class="metric"><div class="v" id="resErr">0 / 0</div><div class="k">Missed / wrong presses</div></div>
+              <div class="metric"><div class="v" id="resErr">0 / 0</div><div class="k" id="resErrLabel">Missed / wrong presses</div></div>
+            </div>
+            <div class="next" id="nextBox">
+              <div>
+                <b id="nextTitle">Bonus round 1: Faster</b>
+                <span id="nextDesc">The road speeds up, curves get sharper and signs disappear sooner.</span>
+              </div>
+              <button class="btn" type="button" id="btnBonus">Try bonus round</button>
             </div>
             <form class="row" id="formAdd">
               <input type="text" id="inName" maxlength="20" placeholder="Name or initials" aria-label="Name for the class board">
               <button class="btn" type="submit" id="btnAdd">Add to class board</button>
               <button class="btn ghost" type="button" id="btnAgain">Play again</button>
             </form>
-            <p class="talk">In the real study, the cost of multitasking grew with every decade of age. Older adults who trained on a game like this for 12 hours cut their cost and kept the gains six months later (Anguera et al., 2013).</p>
+            <p class="talk" id="resTalk">In the real study, the cost of multitasking grew with every decade of age. Older adults who trained on a game like this for 12 hours cut their cost and kept the gains six months later (Anguera et al., 2013).</p>
           </div>
         </div>
       </div>
@@ -265,15 +285,15 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
     <aside class="board" aria-label="Class board">
       <h2>Class board</h2>
       <div class="avg">
-        <div><div class="v" id="avgCost">—</div><div class="k">Class average multitasking cost</div></div>
+        <div><div class="v" id="avgCost">—</div><div class="k">Class average multitasking cost (round 2)</div></div>
         <div class="k" id="avgCount">0 players</div>
       </div>
       <ol class="list" id="list"></ol>
-      <p class="empty" id="empty">No scores yet. Finish both rounds and add your name to put the first score here.</p>
+      <p class="empty" id="empty">No scores yet. Finish round 2 and add your name to put the first score here.</p>
       <div class="row">
         <button class="btn ghost" type="button" id="btnClear">Clear board</button>
       </div>
-      <p class="foot">Scores stay on this device, so run the activity from the presenter’s laptop.</p>
+      <p class="foot">Players who reach a higher round rank higher. Ties go to the lower multitasking cost. Scores stay on this device, so run the activity from the presenter’s laptop.</p>
     </aside>
   </main>
 </div>
@@ -285,19 +305,34 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
   const $ = (id) => document.getElementById(id);
 
   const COLORS = { green: '#1E8C4E', red: '#D9483B', yellow: '#F2B233', paper: '#EEF0EA', ink: '#11151C' };
-  const SIGN_VISIBLE = 1.0;
-  const SPEED = 2.2;
-  const LANE_TOL = 0.72;
+  const MAX_ROUND = 5;
+
+  // Round settings. Rounds 3 to 5 are the bonus rounds.
+  const LEVELS = {
+    1: { label: 'Round 1 · Signs only', drive: false, speed: 2.2, vis: 1.0, tol: 0.72, amp: 1.0 },
+    2: { label: 'Round 2 · Drive + signs', drive: true, speed: 2.2, vis: 1.0, tol: 0.72, amp: 1.0 },
+    3: { label: 'Bonus 1 · Faster', drive: true, speed: 2.9, vis: 0.8, tol: 0.62, amp: 1.25,
+         title: 'Bonus round 1: Faster', desc: 'The road speeds up, curves get sharper and signs disappear sooner.' },
+    4: { label: 'Bonus 2 · Moving signs', drive: true, speed: 3.3, vis: 0.7, tol: 0.56, amp: 1.4, wander: true,
+         title: 'Bonus round 2: Moving signs', desc: 'Even faster, a narrower road, and signs pop up anywhere across the sky.' },
+    5: { label: 'Bonus 3 · Rule switch', drive: true, speed: 3.7, vis: 0.65, tol: 0.52, amp: 1.5, wander: true, switchRule: true,
+         title: 'Bonus round 3: Rule switch', desc: 'Everything from bonus 2, and the target sign changes every few seconds. Watch the TARGET tag.' }
+  };
+  const KIND_NAMES = { greenCircle: 'Green circle', yellowDiamond: 'Yellow diamond' };
+  const ALL_KINDS = ['greenCircle', 'redCircle', 'greenSquare', 'yellowDiamond'];
+  const SWITCH_EVERY = 7;
 
   const S = {
-    phase: 'intro', round: 0, dur: 30, t: 0, pos: 0,
+    phase: 'intro', round: 0, dur: 30, t: 0, pos: 0, amp: 1,
     carX: 0, carV: 0, steer: 0, cur: null, nextSign: 0, deck: [],
-    countT: 0, flash: null, stats: { 1: null, 2: null }
+    target: 'greenCircle', nextSwitch: 0,
+    countT: 0, flash: null, stats: {}
   };
 
   function newStats() { return { rts: [], hits: 0, misses: 0, fas: 0, inLane: 0, total: 0 }; }
-  function curveX(d) { return 1.1 * Math.sin(d * 0.35) + 0.6 * Math.sin(d * 0.83 + 1.3); }
+  function curveX(d) { return S.amp * (1.1 * Math.sin(d * 0.35) + 0.6 * Math.sin(d * 0.83 + 1.3)); }
   const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const L = () => LEVELS[S.round] || LEVELS[1];
 
   // ----- canvas sizing -----
   let W = 0, H = 0, dpr = 1;
@@ -310,14 +345,23 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
   new ResizeObserver(resize).observe(cv);
   resize();
 
-  // ----- sign deck: 45% targets -----
+  // ----- sign deck: about 45% targets -----
   const LURES = ['redCircle', 'greenSquare', 'yellowDiamond'];
   function refillDeck() {
     const d = [];
-    for (let i = 0; i < 9; i++) d.push('go');
+    for (let i = 0; i < 9; i++) d.push('greenCircle');
     for (let i = 0; i < 11; i++) d.push(LURES[i % 3]);
     for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
     S.deck = d;
+  }
+  function pickKind() {
+    if (L().switchRule) {
+      if (Math.random() < 0.45) return S.target;
+      const others = ALL_KINDS.filter((k) => k !== S.target);
+      return others[Math.floor(Math.random() * others.length)];
+    }
+    if (!S.deck.length) refillDeck();
+    return S.deck.pop();
   }
 
   // ----- overlays -----
@@ -326,21 +370,33 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
 
   function startCountdown(round) {
     S.round = round; S.phase = 'count'; S.countT = 3;
-    $('countLabel').textContent = round === 1 ? 'Round 1 · Signs only' : 'Round 2 · Drive + signs';
+    S.amp = L().amp;
+    $('countLabel').textContent = L().label;
+    $('countDesc').textContent = L().desc || '';
+    $('countDesc').hidden = !L().desc;
     $('countNum').textContent = '3';
     show('ovCount');
     $('hud').hidden = true;
   }
 
+  function setTargetTag() {
+    const tag = $('hudTarget');
+    tag.hidden = !L().switchRule;
+    tag.textContent = 'Target: ' + KIND_NAMES[S.target];
+  }
+
   function beginRound() {
     S.phase = 'play'; S.t = 0; S.cur = null; S.nextSign = 0.8; S.flash = null;
     S.stats[S.round] = newStats();
+    S.target = 'greenCircle';
+    S.nextSwitch = SWITCH_EVERY;
     S.carX = curveX(S.pos); S.carV = 0;
     refillDeck();
     show(null);
     $('hud').hidden = false;
-    $('hudRound').textContent = S.round === 1 ? 'Round 1 · Signs only' : 'Round 2 · Drive + signs';
-    $('hudLane').hidden = S.round !== 2;
+    $('hudRound').textContent = L().label;
+    $('hudLane').hidden = !L().drive;
+    setTargetTag();
   }
 
   function endRound() {
@@ -361,22 +417,48 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
     }
   }
 
-  let lastResult = null;
+  // One run = one player's sequence of rounds. A run adds one board entry, updated as they reach later rounds.
+  let run = null;
+  function fmtPct(p) { return (p >= 0 ? '+' : '−') + Math.abs(p) + '%'; }
+
   function showResults() {
-    const s1 = S.stats[1], s2 = S.stats[2];
-    const rt1 = avg(s1.rts), rt2 = avg(s2.rts);
-    const cost = rt1 && rt2 ? Math.round((rt2 - rt1) / rt1 * 100) : null;
-    const lane = s2.total ? Math.round(s2.inLane / s2.total * 100) : 0;
-    lastResult = { rt1, rt2, cost, lane, added: false };
-    $('resCost').textContent = cost === null ? '—' : (cost >= 0 ? '+' : '−') + Math.abs(cost) + '%';
-    $('resWhat').textContent = cost === null ? 'Catch at least one green circle in each round to get a score' : (cost >= 0 ? 'slower while driving' : 'faster while driving (that’s rare!)');
+    const r = S.round;
+    const s1 = S.stats[1], s2 = S.stats[2], sr = S.stats[r];
+    const rt1 = avg(s1.rts), rt2 = avg(s2.rts), rtR = avg(sr.rts);
+    const cost2 = rt1 && rt2 ? Math.round((rt2 - rt1) / rt1 * 100) : null;
+    const costR = rt1 && rtR ? Math.round((rtR - rt1) / rt1 * 100) : null;
+    const lane = sr.total ? Math.round(sr.inLane / sr.total * 100) : 0;
+    if (!run) run = { entryId: null, name: '' };
+    run.round = r; run.rt1 = rt1; run.rt2 = rt2; run.rtR = rtR; run.cost2 = cost2; run.lane = lane;
+
+    const bonus = r >= 3;
+    $('resEyebrow').textContent = bonus ? LEVELS[r].title + ' complete' : 'Your multitasking cost';
+    $('resCost').textContent = costR === null ? '—' : fmtPct(costR);
+    $('resWhat').textContent = costR === null
+      ? 'Catch at least one target sign in round 1 and this round to get a score'
+      : (bonus ? (costR >= 0 ? 'slower than signs only' : 'faster than signs only') :(costR >= 0 ? 'slower while driving' : 'faster while driving (that’s rare!)'));
     $('resRt1').textContent = rt1 ? Math.round(rt1) + ' ms' : '—';
-    $('resRt2').textContent = rt2 ? Math.round(rt2) + ' ms' : '—';
+    $('resRt2').textContent = rtR ? Math.round(rtR) + ' ms' : '—';
+    $('resRt2Label').textContent = bonus ? 'This bonus round' : 'Driving + signs';
     $('resLane').textContent = lane + '%';
-    $('resErr').textContent = (s1.misses + s2.misses) + ' / ' + (s1.fas + s2.fas);
-    $('btnAdd').disabled = cost === null;
-    $('btnAdd').textContent = 'Add to class board';
-    $('inName').value = '';
+    $('resErr').textContent = bonus ? (sr.misses + ' / ' + sr.fas) : ((s1.misses + s2.misses) + ' / ' + (s1.fas + s2.fas));
+    $('resErrLabel').textContent = bonus ? 'Missed / wrong this round' : 'Missed / wrong presses';
+    $('resTalk').hidden = bonus;
+
+    // Next bonus round
+    const next = r + 1;
+    $('nextBox').hidden = next > MAX_ROUND;
+    if (next <= MAX_ROUND) {
+      $('nextTitle').textContent = LEVELS[next].title;
+      $('nextDesc').textContent = LEVELS[next].desc;
+      $('btnBonus').textContent = r === 2 ? 'Try bonus round' : 'Next bonus round';
+    }
+
+    // Board button
+    const canAdd = cost2 !== null;
+    $('btnAdd').disabled = !canAdd;
+    $('btnAdd').textContent = run.entryId ? 'Update to ' + roundName(r) : 'Add to class board';
+    $('inName').value = run.name || '';
     show('ovResults');
   }
 
@@ -403,15 +485,26 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
 
   function updateSigns() {
     const st = S.stats[S.round];
-    if (S.cur && S.t - S.cur.shownAt >= SIGN_VISIBLE) {
+    const lv = L();
+    if (lv.switchRule && S.t >= S.nextSwitch) {
+      S.target = S.target === 'greenCircle' ? 'yellowDiamond' : 'greenCircle';
+      S.nextSwitch += SWITCH_EVERY;
+      setTargetTag();
+      S.flash = { ok: true, text: 'Switch! Now: ' + KIND_NAMES[S.target], until: S.t + 1.2 };
+      if (S.cur && !S.cur.resp) { S.cur = null; S.nextSign = S.t + 0.9; }
+    }
+    if (S.cur && S.t - S.cur.shownAt >= lv.vis) {
       if (S.cur.go && !S.cur.resp) { st.misses++; S.flash = { ok: false, text: 'Missed', until: S.t + 0.6 }; }
       S.cur = null;
       S.nextSign = S.t + 0.35 + Math.random() * 0.6;
     }
     if (!S.cur && S.t >= S.nextSign && S.t < S.dur - 0.6) {
-      if (!S.deck.length) refillDeck();
-      const kind = S.deck.pop();
-      S.cur = { kind, go: kind === 'go', shownAt: S.t, resp: false };
+      const kind = pickKind();
+      S.cur = {
+        kind, go: kind === S.target, shownAt: S.t, resp: false,
+        dx: lv.wander ? (Math.random() * 2 - 1) * 0.32 : 0,
+        dy: lv.wander ? (Math.random() * 2 - 1) * 0.25 : 0
+      };
     }
   }
 
@@ -423,24 +516,26 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
 
     if (S.phase === 'count') {
       S.countT -= dt;
-      S.pos += SPEED * 0.5 * dt; S.carX = curveX(S.pos);
+      S.pos += L().speed * 0.5 * dt; S.carX = curveX(S.pos);
       const n = Math.ceil(S.countT);
       $('countNum').textContent = n > 0 ? String(n) : 'Go';
       if (S.countT <= -0.3) beginRound();
     } else if (S.phase === 'play') {
+      const lv = L();
       S.t += dt;
-      S.pos += SPEED * dt;
+      S.pos += lv.speed * dt;
       const st = S.stats[S.round];
-      if (S.round === 1) {
+      if (!lv.drive) {
         S.carX = curveX(S.pos);
         st.total += dt; st.inLane += dt;
       } else {
-        const target = S.steer * 2.6;
+        const steerMax = 2.6 * (lv.speed / 2.2) * lv.amp;
+        const target = S.steer * steerMax;
         S.carV += (target - S.carV) * Math.min(1, dt * 10);
         S.carX += S.carV * dt;
         const road = curveX(S.pos);
         S.carX = Math.max(road - 2.4, Math.min(road + 2.4, S.carX));
-        const onRoad = Math.abs(road - S.carX) < LANE_TOL;
+        const onRoad = Math.abs(road - S.carX) < lv.tol;
         st.total += dt; if (onRoad) st.inLane += dt;
         const lane = $('hudLane');
         lane.textContent = onRoad ? 'On road' : 'Off road';
@@ -450,7 +545,8 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
       $('hudTime').textContent = Math.max(0, Math.ceil(S.dur - S.t)) + 's';
       if (S.t >= S.dur) endRound();
     } else {
-      S.pos += SPEED * 0.45 * dt;
+      S.amp = 1;
+      S.pos += 2.2 * 0.45 * dt;
       S.carX = curveX(S.pos);
     }
     draw();
@@ -466,7 +562,6 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, horizon);
 
-    // distant ridge
     ctx.fillStyle = '#161D29';
     ctx.beginPath();
     ctx.moveTo(0, horizon);
@@ -479,12 +574,13 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
     ctx.fill();
 
     const step = Math.max(2, Math.round(3 * dpr));
+    const tolScale = (S.phase === 'play' || S.phase === 'count') ? L().tol / 0.72 : 1;
     const base = W * (H > W ? 0.46 : 0.34);
     for (let y = H; y > horizon; y -= step) {
       const t = (y - horizon) / (H - horizon);
       const z = 0.9 / (t + 0.08) - 0.9 / 1.08;
       const d = S.pos + z;
-      const half = base * t + 1;
+      const half = base * t * (0.75 + 0.25 * tolScale) + 1;
       const cx = W / 2 + (curveX(d) - S.carX) * base * t;
       const band = Math.floor(d * 1.5) % 2 === 0;
       ctx.fillStyle = band ? '#17271F' : '#1B2E24';
@@ -501,13 +597,13 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
       }
     }
 
-    drawCar(horizon);
+    drawCar();
     if (S.phase === 'play' && S.cur) drawSign(S.cur, horizon);
     if (S.phase === 'play' && S.flash && S.t < S.flash.until) drawFlash(horizon);
   }
 
   function drawCar() {
-    const off = S.phase === 'play' && S.round === 2 && Math.abs(curveX(S.pos) - S.carX) >= LANE_TOL;
+    const off = S.phase === 'play' && L().drive && Math.abs(curveX(S.pos) - S.carX) >= L().tol;
     const cw = Math.min(W * 0.11, H * 0.2);
     const ch = cw * 0.55;
     const shake = off ? (Math.random() - 0.5) * cw * 0.05 : 0;
@@ -532,11 +628,12 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
     const age = S.t - sign.shownAt;
     const grow = Math.min(1, age / 0.08);
     const s = Math.min(W, H) * 0.17 * (0.85 + 0.15 * grow);
-    const cx = W / 2;
-    const cy = Math.max(s * 0.75, horizon * 0.52);
+    const cx = W / 2 + sign.dx * W;
+    const baseY = Math.max(s * 0.75, horizon * 0.52);
+    const cy = Math.max(s * 0.7, Math.min(horizon - s * 0.2, baseY + sign.dy * horizon));
     ctx.lineWidth = Math.max(3, s * 0.07);
-    if (sign.kind === 'go' || sign.kind === 'redCircle') {
-      ctx.fillStyle = sign.kind === 'go' ? COLORS.green : COLORS.red;
+    if (sign.kind === 'greenCircle' || sign.kind === 'redCircle') {
+      ctx.fillStyle = sign.kind === 'greenCircle' ? COLORS.green : COLORS.red;
       ctx.strokeStyle = COLORS.paper;
       ctx.beginPath(); ctx.arc(cx, cy, s / 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     } else if (sign.kind === 'greenSquare') {
@@ -549,7 +646,8 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
       ctx.fill(); ctx.stroke();
     }
     if (sign.resp && sign.go) {
-      ctx.strokeStyle = COLORS.paper; ctx.lineWidth = Math.max(4, s * 0.09);
+      ctx.strokeStyle = sign.kind === 'yellowDiamond' ? COLORS.ink : COLORS.paper;
+      ctx.lineWidth = Math.max(4, s * 0.09);
       ctx.beginPath(); ctx.moveTo(cx - s * 0.2, cy); ctx.lineTo(cx - s * 0.04, cy + s * 0.16); ctx.lineTo(cx + s * 0.22, cy - s * 0.14); ctx.stroke();
     }
   }
@@ -612,29 +710,52 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
 
   $('btnStart').addEventListener('click', () => {
     S.dur = parseInt($('selDur').value, 10) || 30;
-    S.stats = { 1: null, 2: null };
+    S.stats = {};
+    run = null;
     startCountdown(1);
   });
   $('btnRound2').addEventListener('click', () => startCountdown(2));
-  $('btnAgain').addEventListener('click', () => { S.phase = 'intro'; show('ovIntro'); $('btnStart').focus(); });
+  $('btnBonus').addEventListener('click', () => {
+    if (run) run.name = ($('inName').value || '').trim().slice(0, 20) || run.name;
+    if (S.round < MAX_ROUND) startCountdown(S.round + 1);
+  });
+  $('btnAgain').addEventListener('click', () => { S.phase = 'intro'; run = null; show('ovIntro'); $('btnStart').focus(); });
 
   // ----- class board -----
   const KEY = 'dual-drive-board-v1';
   let board = [];
   try { board = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { board = []; }
+  board = board.map((p, i) => ({
+    id: p.id || 'p' + i + '-' + Date.now(),
+    name: p.name,
+    round: p.round || 2,
+    rt1: p.rt1,
+    rt2: p.rt2,
+    rtR: p.rtR || p.rt2,
+    cost: p.cost,
+    lane: p.lane
+  }));
   function save() { try { localStorage.setItem(KEY, JSON.stringify(board)); } catch (e) { /* storage unavailable */ } }
+
+  function roundName(r) { return r >= 3 ? 'Bonus ' + (r - 2) : 'Round ' + r; }
 
   function renderBoard() {
     const list = $('list');
     list.textContent = '';
-    const sorted = board.slice().sort((a, b) => a.cost - b.cost);
+    const sorted = board.slice().sort((a, b) => (b.round - a.round) || (a.cost - b.cost));
     sorted.forEach((p, i) => {
       const li = document.createElement('li');
       const n = document.createElement('span'); n.className = 'n'; n.textContent = String(i + 1);
-      const name = document.createElement('span'); name.className = 'name'; name.textContent = p.name;
-      const sm = document.createElement('small'); sm.textContent = Math.round(p.rt1) + ' → ' + Math.round(p.rt2) + ' ms · ' + p.lane + '% on road';
+      const name = document.createElement('span'); name.className = 'name';
+      const nm = document.createElement('span'); nm.textContent = p.name;
+      const badge = document.createElement('span');
+      badge.className = 'badge' + (p.round >= 3 ? ' bonus' : '');
+      badge.textContent = roundName(p.round);
+      name.append(nm, ' ', badge);
+      const sm = document.createElement('small');
+      sm.textContent = Math.round(p.rt1) + ' → ' + Math.round(p.rt2) + ' ms · ' + p.lane + '% on road';
       name.appendChild(sm);
-      const c = document.createElement('span'); c.className = 'c'; c.textContent = (p.cost >= 0 ? '+' : '−') + Math.abs(p.cost) + '%';
+      const c = document.createElement('span'); c.className = 'c'; c.textContent = fmtPct(p.cost);
       li.append(n, name, c);
       list.appendChild(li);
     });
@@ -642,7 +763,7 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
     $('avgCount').textContent = board.length + (board.length === 1 ? ' player' : ' players');
     if (board.length) {
       const a = Math.round(board.reduce((s, p) => s + p.cost, 0) / board.length);
-      $('avgCost').textContent = (a >= 0 ? '+' : '−') + Math.abs(a) + '%';
+      $('avgCost').textContent = fmtPct(a);
     } else {
       $('avgCost').textContent = '—';
     }
@@ -650,12 +771,20 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
 
   $('formAdd').addEventListener('submit', (e) => {
     e.preventDefault();
-    if (!lastResult || lastResult.cost === null || lastResult.added) return;
-    const name = ($('inName').value || '').trim().slice(0, 20) || 'Player ' + (board.length + 1);
-    board.push({ name, rt1: lastResult.rt1, rt2: lastResult.rt2, cost: lastResult.cost, lane: lastResult.lane });
-    lastResult.added = true;
+    if (!run || run.cost2 === null) return;
+    const typed = ($('inName').value || '').trim().slice(0, 20);
+    const name = typed || run.name || 'Player ' + (board.length + 1);
+    run.name = name;
+    const entry = { name, round: run.round, rt1: run.rt1, rt2: run.rt2, rtR: run.rtR, cost: run.cost2, lane: run.lane };
+    const existing = run.entryId && board.find((p) => p.id === run.entryId);
+    if (existing) {
+      Object.assign(existing, entry);
+    } else {
+      run.entryId = 'p' + Date.now() + Math.random().toString(36).slice(2, 6);
+      board.push(Object.assign({ id: run.entryId }, entry));
+    }
     save(); renderBoard();
-    $('btnAdd').textContent = 'Added';
+    $('btnAdd').textContent = 'Saved at ' + roundName(run.round).toLowerCase();
     $('btnAdd').disabled = true;
   });
 

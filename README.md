@@ -11,6 +11,18 @@ A browser game for our cognitive psychology presentation on video games and cogn
 - **Round 2, drive + signs:** the same sign task while you steer to stay on the road. This is multitasking.
 - **Result:** your *multitasking cost*, which is how much slower your average reaction time was in round 2 than in round 1.
 
+### Bonus rounds (optional)
+
+After round 2, players can keep going. Each bonus round is harder:
+
+| Round | What changes | Cognitive skill it pushes |
+| --- | --- | --- |
+| Bonus 1: Faster | Faster road, sharper curves, signs disappear sooner | Processing speed |
+| Bonus 2: Moving signs | Even faster, narrower road, signs appear anywhere in the sky | Spatial attention |
+| Bonus 3: Rule switch | The target flips between the green circle and the yellow diamond every 7 seconds | Shifting (task switching) |
+
+Players can add their score to the class board after round 2 or after any bonus round. The board shows the furthest round each player reached. Players who reach a later round rank higher, and ties go to the lower multitasking cost. The class average always uses the round 2 cost, so everyone is compared on the same task.
+
 Controls: on-screen Left / Sign / Right buttons, or the arrow keys and Space on a keyboard.
 
 The class board saves scores in the browser on each device. Run it from the presenter's laptop to collect everyone's scores in one place.
