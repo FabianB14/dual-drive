@@ -172,6 +172,24 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
 .status.live::before { background: #7FD6A0; }
 .status.off::before { background: var(--amber); }
 
+/* Panel above the game screen */
+.brief { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+.brief .card { max-width: none; margin: 0; }
+.intro-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.intro-grid .card { gap: 10px; }
+.intro-grid h2 { font-size: clamp(26px, 2.6vw, 34px); }
+@media (max-width: 760px) { .intro-grid { grid-template-columns: minmax(0, 1fr); } }
+.rule-line { display: flex; align-items: center; gap: 12px; }
+.rule-line p { margin: 0; color: var(--paper); font-size: 16px; }
+.rule-line b { font-family: var(--font-display); font-size: 20px; letter-spacing: 0.5px; text-transform: uppercase; color: var(--amber); margin-right: 6px; }
+.next-line { margin: 0; color: var(--muted); font-size: 14px; }
+.next-line b { color: var(--paper); font-family: var(--font-display); font-size: 18px; letter-spacing: 0.5px; text-transform: uppercase; margin-right: 4px; }
+.overlay .card.center { align-items: center; text-align: center; }
+.overlay .card.center p { margin-left: auto; margin-right: auto; }
+.row.center { justify-content: center; }
+.overlay .cost { justify-content: center; }
+.hint { font-size: 13px; }
+
 /* Bonus rounds */
 .count-desc { text-align: center; margin: 0 auto; max-width: 46ch; }
 .hud .target-tag { color: var(--night); background: var(--amber); border-color: var(--amber); }
@@ -196,6 +214,53 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
 
   <main class="layout">
     <section class="stage-col">
+      <section class="brief" id="brief" aria-live="polite">
+        <div class="intro-grid" id="briefIntro">
+          <div class="card">
+            <span class="eyebrow">Participation activity</span>
+            <h2>Can you drive and watch for signs at the same time?</h2>
+            <div class="legend" aria-label="Signs">
+              <span class="item target"><span class="sym circle green"></span>Green circle: press SIGN</span>
+              <span class="item"><span class="sym circle red"></span>Ignore</span>
+              <span class="item"><span class="sym green"></span>Ignore</span>
+              <span class="item"><span class="sym diamond yellow"></span>Ignore</span>
+            </div>
+            <p>After round 2 you’ll see your <strong>multitasking cost</strong>: how much slower you react when you do both at once. Want more? Three <strong>bonus rounds</strong> get harder each time.</p>
+          </div>
+          <div class="card">
+            <div class="step"><b>Round 1: Signs only</b><span>The car drives itself. Press SIGN as fast as you can for green circles only.</span></div>
+            <div class="step"><b>Round 2: Drive + signs</b><span>Same signs, but now you steer to stay on the road too.</span></div>
+            <label class="small" for="selDur">Round length
+              <select id="selDur">
+                <option value="20">20 seconds</option>
+                <option value="30" selected>30 seconds</option>
+                <option value="45">45 seconds</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="rule-line" id="briefPlay" hidden>
+          <span class="sym circle green" id="ruleSym" aria-hidden="true"></span>
+          <p><b id="ruleRound">Round 1</b> <span id="ruleText">The car drives itself. Press SIGN only for the green circle.</span></p>
+        </div>
+
+        <div class="card" id="briefResults" hidden>
+          <div class="metrics">
+            <div class="metric"><div class="v" id="resRt1">0 ms</div><div class="k">Signs only</div></div>
+            <div class="metric"><div class="v" id="resRt2">0 ms</div><div class="k" id="resRt2Label">Driving + signs</div></div>
+            <div class="metric"><div class="v" id="resLane">0%</div><div class="k">Time on the road</div></div>
+            <div class="metric"><div class="v" id="resErr">0 / 0</div><div class="k" id="resErrLabel">Missed / wrong presses</div></div>
+          </div>
+          <form class="row" id="formAdd">
+            <input type="text" id="inName" maxlength="20" placeholder="Name or initials" aria-label="Name for the class board">
+            <button class="btn" type="submit" id="btnAdd">Add to class board</button>
+          </form>
+          <p class="next-line" id="nextBox"><b id="nextTitle">Bonus round 1: Faster</b> <span id="nextDesc">The road speeds up, curves get sharper and signs disappear sooner.</span></p>
+          <p class="talk" id="resTalk">In the real study, the cost of multitasking grew with every decade of age. Older adults who trained on a game like this for 12 hours cut their cost and kept the gains six months later (Anguera et al., 2013).</p>
+        </div>
+      </section>
+
       <div class="stage" id="stage">
         <canvas id="cv" aria-label="Driving game view"></canvas>
         <div class="hud" id="hud" hidden>
@@ -206,30 +271,10 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
         </div>
 
         <div class="overlay" id="ovIntro">
-          <div class="card">
-            <span class="eyebrow">Participation activity</span>
-            <h2>Can you drive and watch for signs at the same time?</h2>
-            <div class="legend" aria-label="Signs">
-              <span class="item target"><span class="sym circle green"></span>Green circle: press SIGN</span>
-              <span class="item"><span class="sym circle red"></span>Ignore</span>
-              <span class="item"><span class="sym green"></span>Ignore</span>
-              <span class="item"><span class="sym diamond yellow"></span>Ignore</span>
-            </div>
-            <div class="steps">
-              <div class="step"><b>Round 1: Signs only</b><span>The car drives itself. Press SIGN as fast as you can for green circles only.</span></div>
-              <div class="step"><b>Round 2: Drive + signs</b><span>Same signs, but now you steer to stay on the road too.</span></div>
-            </div>
-            <p>After round 2 you’ll see your <strong>multitasking cost</strong>: how much slower you react when you do both at once. Want more? Three <strong>bonus rounds</strong> get harder each time.</p>
-            <div class="row">
-              <button class="btn" id="btnStart">Start round 1</button>
-              <label class="small" for="selDur">Round length
-                <select id="selDur">
-                  <option value="20">20 seconds</option>
-                  <option value="30" selected>30 seconds</option>
-                  <option value="45">45 seconds</option>
-                </select>
-              </label>
-            </div>
+          <div class="card center">
+            <h2>Ready?</h2>
+            <p>Read the rules, then start round 1.</p>
+            <div class="row center"><button class="btn" id="btnStart">Start round 1</button></div>
           </div>
         </div>
 
@@ -237,43 +282,27 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
           <div class="card">
             <div class="count" id="countNum">3</div>
             <div class="count-label" id="countLabel">Signs only</div>
-            <p class="count-desc" id="countDesc"></p>
           </div>
         </div>
 
         <div class="overlay" id="ovBetween" hidden>
-          <div class="card">
+          <div class="card center">
             <span class="eyebrow">Round 1 complete</span>
             <h2 id="betweenHead">Average reaction: 0 ms</h2>
             <p id="betweenSub"></p>
-            <p><strong>Round 2:</strong> keep the car on the road with <strong>◀ ▶</strong> (or the arrow keys) while you watch for green circles.</p>
-            <div class="row"><button class="btn" id="btnRound2">Start round 2</button></div>
+            <div class="row center"><button class="btn" id="btnRound2">Start round 2</button></div>
           </div>
         </div>
 
         <div class="overlay" id="ovResults" hidden>
-          <div class="card">
+          <div class="card center">
             <span class="eyebrow" id="resEyebrow">Your multitasking cost</span>
             <div class="cost"><span class="big" id="resCost">+0%</span><span class="what" id="resWhat">slower while driving</span></div>
-            <div class="metrics">
-              <div class="metric"><div class="v" id="resRt1">0 ms</div><div class="k">Signs only</div></div>
-              <div class="metric"><div class="v" id="resRt2">0 ms</div><div class="k" id="resRt2Label">Driving + signs</div></div>
-              <div class="metric"><div class="v" id="resLane">0%</div><div class="k">Time on the road</div></div>
-              <div class="metric"><div class="v" id="resErr">0 / 0</div><div class="k" id="resErrLabel">Missed / wrong presses</div></div>
-            </div>
-            <div class="next" id="nextBox">
-              <div>
-                <b id="nextTitle">Bonus round 1: Faster</b>
-                <span id="nextDesc">The road speeds up, curves get sharper and signs disappear sooner.</span>
-              </div>
+            <div class="row center">
               <button class="btn" type="button" id="btnBonus">Try bonus round</button>
-            </div>
-            <form class="row" id="formAdd">
-              <input type="text" id="inName" maxlength="20" placeholder="Name or initials" aria-label="Name for the class board">
-              <button class="btn" type="submit" id="btnAdd">Add to class board</button>
               <button class="btn ghost" type="button" id="btnAgain">Play again</button>
-            </form>
-            <p class="talk" id="resTalk">In the real study, the cost of multitasking grew with every decade of age. Older adults who trained on a game like this for 12 hours cut their cost and kept the gains six months later (Anguera et al., 2013).</p>
+            </div>
+            <p class="hint">Add your name to the class board in the panel above.</p>
           </div>
         </div>
       </div>
@@ -369,15 +398,35 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
   // ----- overlays -----
   const overlays = ['ovIntro', 'ovCount', 'ovBetween', 'ovResults'];
   function show(id) { overlays.forEach((o) => { $(o).hidden = o !== id; }); }
+  function setBrief(id) { ['briefIntro', 'briefPlay', 'briefResults'].forEach((b) => { $(b).hidden = b !== id; }); }
+  const RULES = {
+    1: 'The car drives itself. Press SIGN only for the green circle.',
+    2: 'Steer with ◀ ▶ to stay on the road, and press SIGN for green circles.',
+    3: 'Faster road, sharper curves, shorter signs. Press SIGN for green circles.',
+    4: 'Signs pop up anywhere in the sky. Press SIGN for green circles.',
+    5: 'Press SIGN for the sign in the yellow TARGET tag. It switches every 7 seconds.'
+  };
+  function setRule(round) {
+    $('ruleRound').textContent = round >= 3 ? 'Bonus ' + (round - 2) : 'Round ' + round;
+    $('ruleText').textContent = RULES[round];
+    $('ruleSym').hidden = round === 5;
+    setBrief('briefPlay');
+  }
+  function stageIntoView() {
+    const r = $('stage').getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) {
+      try { $('stage').scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { $('stage').scrollIntoView(); }
+    }
+  }
 
   function startCountdown(round) {
     S.round = round; S.phase = 'count'; S.countT = 3;
     S.amp = L().amp;
     $('countLabel').textContent = L().label;
-    $('countDesc').textContent = L().desc || '';
-    $('countDesc').hidden = !L().desc;
     $('countNum').textContent = '3';
+    setRule(round);
     show('ovCount');
+    stageIntoView();
     $('hud').hidden = true;
   }
 
@@ -411,8 +460,9 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
       const a = avg(st.rts);
       $('betweenHead').textContent = a ? 'Average reaction: ' + Math.round(a) + ' ms' : 'No green circles caught';
       $('betweenSub').textContent = 'Caught ' + st.hits + ' green circle' + (st.hits === 1 ? '' : 's') + ', missed ' + st.misses + ', pressed for the wrong sign ' + st.fas + ' time' + (st.fas === 1 ? '' : 's') + '.';
+      setRule(2);
       show('ovBetween');
-      $('btnRound2').focus();
+      $('btnRound2').focus({ preventScroll: true });
     } else {
       S.phase = 'results';
       showResults();
@@ -450,6 +500,7 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
     // Next bonus round
     const next = r + 1;
     $('nextBox').hidden = next > MAX_ROUND;
+    $('btnBonus').hidden = next > MAX_ROUND;
     if (next <= MAX_ROUND) {
       $('nextTitle').textContent = LEVELS[next].title;
       $('nextDesc').textContent = LEVELS[next].desc;
@@ -461,6 +512,7 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
     $('btnAdd').disabled = !canAdd;
     $('btnAdd').textContent = run.entryId ? 'Update to ' + roundName(r) : 'Add to class board';
     $('inName').value = run.name || '';
+    setBrief('briefResults');
     show('ovResults');
   }
 
@@ -721,7 +773,7 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
     if (run) run.name = ($('inName').value || '').trim().slice(0, 20) || run.name;
     if (S.round < MAX_ROUND) startCountdown(S.round + 1);
   });
-  $('btnAgain').addEventListener('click', () => { S.phase = 'intro'; run = null; show('ovIntro'); $('btnStart').focus(); });
+  $('btnAgain').addEventListener('click', () => { S.phase = 'intro'; run = null; show('ovIntro'); setBrief('briefIntro'); $('btnStart').focus({ preventScroll: true }); });
 
   // ----- class board -----
   // Scores are shared through a Google Sheet web app (see leaderboard/SETUP.md).
