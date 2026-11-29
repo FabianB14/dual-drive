@@ -21,16 +21,18 @@ After round 2, players can keep going. Each bonus round is harder:
 | Bonus 2: Moving signs | Even faster, narrower road, signs appear anywhere in the sky | Spatial attention |
 | Bonus 3: Rule switch | The target flips between the green circle and the yellow diamond every 7 seconds | Shifting (task switching) |
 
-Players can add their score to the class board after round 2 or after any bonus round. The board shows the furthest round each player reached. Players who reach a later round rank higher, and ties go to the lower multitasking cost. The class average always uses the round 2 cost, so everyone is compared on the same task.
+Players can add their score to the class board after round 2 or after any bonus round. The board shows the furthest round each player reached, and a player's entry updates in place as they go further. Players who reach a later round rank higher, and ties go to the lower multitasking cost. The class average always uses the round 2 cost, so everyone is compared on the same task.
 
 Controls: on-screen Left / Sign / Right buttons, or the arrow keys and Space on a keyboard.
 
-The class board saves scores in the browser on each device. Run it from the presenter's laptop to collect everyone's scores in one place.
+The class board is shared: every phone that plays sends its score to one Google Sheet, and every screen shows the same live board. There's no reset button in the game. To clear the board, delete the rows in the sheet. Setup steps are in [`leaderboard/SETUP.md`](leaderboard/SETUP.md). Until `BOARD_URL` in `index.html` is filled in, scores save on each device only.
 
 ## Files
 
 - `index.html`: the game (one self-contained page, no build step)
 - `qr.html` and `qr.svg`: a full-screen QR code that links to the game
+- `leaderboard/Code.gs`: the Google Apps Script that stores the shared class board in a Google Sheet
+- `leaderboard/SETUP.md`: how to connect the shared board (about 5 minutes)
 
 ## Hosting
 

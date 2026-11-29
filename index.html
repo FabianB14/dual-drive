@@ -167,6 +167,10 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
 .list .c { font-family: var(--font-display); font-weight: 700; font-size: 22px; }
 .empty { color: var(--muted); font-size: 14px; }
 .board .foot { color: var(--muted); font-size: 12px; }
+.status { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 13px; }
+.status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.status.live::before { background: #7FD6A0; }
+.status.off::before { background: var(--amber); }
 
 /* Bonus rounds */
 .count-desc { text-align: center; margin: 0 auto; max-width: 46ch; }
@@ -290,10 +294,8 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
       </div>
       <ol class="list" id="list"></ol>
       <p class="empty" id="empty">No scores yet. Finish round 2 and add your name to put the first score here.</p>
-      <div class="row">
-        <button class="btn ghost" type="button" id="btnClear">Clear board</button>
-      </div>
-      <p class="foot">Players who reach a higher round rank higher. Ties go to the lower multitasking cost. Scores stay on this device, so run the activity from the presenter’s laptop.</p>
+      <p class="status" id="boardStatus">Connecting to the class board…</p>
+      <p class="foot">Everyone who plays shows up here. Players who reach a higher round rank higher, and ties go to the lower multitasking cost.</p>
     </aside>
   </main>
 </div>
@@ -722,20 +724,75 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
   $('btnAgain').addEventListener('click', () => { S.phase = 'intro'; run = null; show('ovIntro'); $('btnStart').focus(); });
 
   // ----- class board -----
-  const KEY = 'dual-drive-board-v1';
+  // Scores are shared through a Google Sheet web app (see leaderboard/SETUP.md).
+  // Paste the web app URL between the quotes. Leave it empty to save scores on this device only.
+  const BOARD_URL = '';
+  const SHARED = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(BOARD_URL);
+  const LOCAL_KEY = 'dual-drive-board-v1';
+  const POLL_MS = window.matchMedia('(min-width: 900px)').matches ? 5000 : 12000;
+
   let board = [];
-  try { board = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { board = []; }
-  board = board.map((p, i) => ({
-    id: p.id || 'p' + i + '-' + Date.now(),
-    name: p.name,
-    round: p.round || 2,
-    rt1: p.rt1,
-    rt2: p.rt2,
-    rtR: p.rtR || p.rt2,
-    cost: p.cost,
-    lane: p.lane
-  }));
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(board)); } catch (e) { /* storage unavailable */ } }
+  const pending = new Map();
+
+  function clampInt(v, lo, hi, dflt) { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt; }
+  function normalize(p) {
+    return {
+      id: String(p.id || ''),
+      name: String(p.name || 'Player').slice(0, 20),
+      round: clampInt(p.round, 2, MAX_ROUND, 2),
+      cost: clampInt(p.cost, -100, 1000, 0),
+      rt1: clampInt(p.rt1, 0, 5000, 0),
+      rt2: clampInt(p.rt2, 0, 5000, 0),
+      lane: clampInt(p.lane, 0, 100, 0)
+    };
+  }
+  function makeId() {
+    try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) { /* fall through */ }
+    return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  }
+  function setStatus(text, live) {
+    const el = $('boardStatus');
+    el.textContent = text;
+    el.className = 'status ' + (live ? 'live' : 'off');
+  }
+  function upsert(list, entry) {
+    const i = list.findIndex((p) => p.id === entry.id);
+    if (i >= 0) list[i] = entry; else list.push(entry);
+  }
+
+  function loadLocal() {
+    try { board = (JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]') || []).map(normalize); } catch (e) { board = []; }
+  }
+  function saveLocal() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(board)); } catch (e) { /* storage unavailable */ } }
+
+  let loading = false;
+  async function loadShared() {
+    if (!SHARED || loading) return;
+    loading = true;
+    try {
+      const res = await fetch(BOARD_URL + '?t=' + Date.now());
+      const data = await res.json();
+      if (!data || !Array.isArray(data.players)) throw new Error('bad response');
+      board = data.players.map(normalize).filter((p) => p.id);
+      pending.forEach((entry) => upsert(board, entry));
+      setStatus('Live · ' + (POLL_MS <= 5000 ? 'updates every 5 seconds' : 'updates every few seconds'), true);
+    } catch (e) {
+      setStatus('Can’t reach the class board right now. Retrying…', false);
+    } finally {
+      loading = false;
+      renderBoard();
+    }
+  }
+
+  async function saveShared(entry) {
+    const res = await fetch(BOARD_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(entry)
+    });
+    const data = await res.json();
+    if (!data || !data.ok) throw new Error((data && data.error) || 'save failed');
+  }
 
   function roundName(r) { return r >= 3 ? 'Bonus ' + (r - 2) : 'Round ' + r; }
 
@@ -769,39 +826,48 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
     }
   }
 
-  $('formAdd').addEventListener('submit', (e) => {
+  $('formAdd').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!run || run.cost2 === null) return;
+    const btn = $('btnAdd');
     const typed = ($('inName').value || '').trim().slice(0, 20);
-    const name = typed || run.name || 'Player ' + (board.length + 1);
-    run.name = name;
-    const entry = { name, round: run.round, rt1: run.rt1, rt2: run.rt2, rtR: run.rtR, cost: run.cost2, lane: run.lane };
-    const existing = run.entryId && board.find((p) => p.id === run.entryId);
-    if (existing) {
-      Object.assign(existing, entry);
-    } else {
-      run.entryId = 'p' + Date.now() + Math.random().toString(36).slice(2, 6);
-      board.push(Object.assign({ id: run.entryId }, entry));
-    }
-    save(); renderBoard();
-    $('btnAdd').textContent = 'Saved at ' + roundName(run.round).toLowerCase();
-    $('btnAdd').disabled = true;
-  });
+    run.name = typed || run.name || 'Player ' + (board.length + 1);
+    if (!run.entryId) run.entryId = makeId();
+    const entry = normalize({ id: run.entryId, name: run.name, round: run.round, rt1: run.rt1, rt2: run.rt2, cost: run.cost2, lane: run.lane });
+    const savedLabel = 'Saved at ' + roundName(run.round).toLowerCase();
+    upsert(board, entry);
+    renderBoard();
+    btn.disabled = true;
 
-  let clearArmed = null;
-  $('btnClear').addEventListener('click', () => {
-    const b = $('btnClear');
-    if (clearArmed) {
-      clearTimeout(clearArmed); clearArmed = null;
-      board = []; save(); renderBoard();
-      b.textContent = 'Clear board';
+    if (!SHARED) {
+      saveLocal();
+      btn.textContent = savedLabel;
       return;
     }
-    b.textContent = 'Tap again to clear';
-    clearArmed = setTimeout(() => { clearArmed = null; b.textContent = 'Clear board'; }, 3000);
+    btn.textContent = 'Saving…';
+    pending.set(entry.id, entry);
+    try {
+      await saveShared(entry);
+      pending.delete(entry.id);
+      btn.textContent = savedLabel;
+      loadShared();
+    } catch (err) {
+      pending.delete(entry.id);
+      btn.disabled = false;
+      btn.textContent = 'Couldn’t save. Try again';
+    }
   });
 
-  renderBoard();
+  if (SHARED) {
+    loadShared();
+    setInterval(() => { if (!document.hidden) loadShared(); }, POLL_MS);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) loadShared(); });
+  } else {
+    loadLocal();
+    setStatus('Shared board not connected yet. Scores save on this device only.', false);
+    renderBoard();
+  }
+
   requestAnimationFrame(frame);
 })();
 </script>
