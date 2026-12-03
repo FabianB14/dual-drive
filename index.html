@@ -778,7 +778,7 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
   // ----- class board -----
   // Scores are shared through a Google Sheet web app (see leaderboard/SETUP.md).
   // Paste the web app URL between the quotes. Leave it empty to save scores on this device only.
-  const BOARD_URL = '';
+  const BOARD_URL = 'https://script.google.com/macros/s/AKfycbxCI0gtdt1hTROaWCyiuGz8JsUvzN116gDjTMniya7QrB96w6Q-c_Vj-OQJv3FDeYdX4A/exec';
   const SHARED = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(BOARD_URL);
   const LOCAL_KEY = 'dual-drive-board-v1';
   const POLL_MS = window.matchMedia('(min-width: 900px)').matches ? 5000 : 12000;
