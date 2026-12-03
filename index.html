@@ -199,7 +199,7 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
 .next span { color: var(--muted); font-size: 14px; }
 .badge { display: inline-block; font-family: var(--font-display); font-weight: 700; font-size: 14px; letter-spacing: 0.5px; text-transform: uppercase; padding: 0 7px; border-radius: 6px; border: 1px solid var(--line); color: var(--muted); vertical-align: 2px; }
 .badge.bonus { background: var(--amber); border-color: var(--amber); color: var(--night); }
-@media (max-width: 640px) { .hud { flex-wrap: wrap; font-size: 18px; } }
+@media (max-width: 640px) { .hud { flex-wrap: wrap; font-size: 14px; gap: 6px; padding: 8px 10px; } .hud .tag { padding: 2px 7px; } }
 </style>
 </head>
 <body>
@@ -683,8 +683,13 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
     const grow = Math.min(1, age / 0.08);
     const s = Math.min(W, H) * 0.17 * (0.85 + 0.15 * grow);
     const cx = W / 2 + sign.dx * W;
-    const baseY = Math.max(s * 0.75, horizon * 0.52);
-    const cy = Math.max(s * 0.7, Math.min(horizon - s * 0.2, baseY + sign.dy * horizon));
+    // Keep the sign below the HUD tags at the top and above the horizon.
+    const hud = $('hud');
+    const hudBottom = hud.hidden ? 0 : Math.max(0, (hud.getBoundingClientRect().bottom - cv.getBoundingClientRect().top) * dpr);
+    const minY = Math.max(s * 0.7, hudBottom + s * 0.65);
+    const maxY = Math.max(minY, horizon - s * 0.2);
+    const baseY = Math.max(minY, horizon * 0.52);
+    const cy = Math.max(minY, Math.min(maxY, baseY + sign.dy * horizon));
     ctx.lineWidth = Math.max(3, s * 0.07);
     if (sign.kind === 'greenCircle' || sign.kind === 'redCircle') {
       ctx.fillStyle = sign.kind === 'greenCircle' ? COLORS.green : COLORS.red;
@@ -712,7 +717,8 @@ label.small { color: var(--muted); font-size: 14px; display: flex; align-items: 
     ctx.font = '800 ' + size + 'px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const y = Math.min(H * 0.62, horizon + size * 1.3);
+    // Draw messages on the road, well below where any sign can appear.
+    const y = horizon + (H - horizon) * 0.45;
     ctx.fillStyle = 'rgba(17,21,28,0.75)';
     const tw = ctx.measureText(f.text).width;
     ctx.fillRect(W / 2 - tw / 2 - size * 0.4, y - size * 0.65, tw + size * 0.8, size * 1.3);
